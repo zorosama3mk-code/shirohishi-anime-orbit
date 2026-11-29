@@ -22,7 +22,7 @@ export async function fetchManifest(input: string): Promise<Addon> {
   };
 }
 
-export type Stream = { addon: string; title: string; url?: string; externalUrl?: string; infoHash?: string };
+export type Stream = { addon: string; title: string; url?: string; externalUrl?: string; infoHash?: string; fileIdx?: number };
 
 export async function fetchStreams(addons: Addon[], kitsuId: string, ep: number): Promise<Stream[]> {
   const ids = [
@@ -41,6 +41,7 @@ export async function fetchStreams(addons: Addon[], kitsuId: string, ep: number)
           url: s.url,
           externalUrl: s.externalUrl,
           infoHash: s.infoHash,
+          ...(typeof s.fileIdx === "number" ? { fileIdx: s.fileIdx } : {}),
         }));
       }),
     ),
@@ -48,6 +49,7 @@ export async function fetchStreams(addons: Addon[], kitsuId: string, ep: number)
   const seen = new Set<string>();
   return results
     .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    .filter((s) => s.url || s.infoHash)
     .filter((s) => {
       const k = s.url ?? s.externalUrl ?? s.infoHash ?? s.title;
       if (seen.has(k)) return false;
@@ -55,3 +57,38 @@ export async function fetchStreams(addons: Addon[], kitsuId: string, ep: number)
       return true;
     });
 }
+
+export const DEFAULT_SERVER = "http://127.0.0.1:11470";
+
+/** Checks whether a local Stremio streaming server answers. */
+export async function pingServer(base: string): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const r = await fetch(`${base}/settings`, { signal: ctrl.signal });
+    clearTimeout(t);
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Direct file stream of a torrent through the local Stremio server (-1 = largest video file). */
+export function torrentUrl(base: string, infoHash: string, fileIdx?: number) {
+  return `${base}/${infoHash.toLowerCase()}/${fileIdx ?? -1}`;
+}
+
+/** Same stream transcoded to browser-friendly HLS by the Stremio server (for MKV/HEVC/AC3). */
+export function transcodeUrl(base: string, mediaUrl: string) {
+  const id = Math.random().toString(36).slice(2, 10);
+  return `${base}/hlsv2/${id}/master.m3u8?mediaURL=${encodeURIComponent(mediaUrl)}`;
+}
+
+export type EmbedServer = { id: string; name: string; build: (m: { anilist?: string; mal?: string }, ep: number) => string | null };
+
+export const EMBED_SERVERS: EmbedServer[] = [
+  { id: "vidsrc", name: "VidSrc", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/sub` : null) },
+  { id: "videasy", name: "Videasy", build: (m, ep) => (m.anilist ? `https://player.videasy.net/anime/${m.anilist}/${ep}` : null) },
+  { id: "vidlink", name: "VidLink", build: (m, ep) => (m.mal ? `https://vidlink.pro/anime/${m.mal}/${ep}/sub` : null) },
+  { id: "vidsrc-dub", name: "VidSrc (مدبلج)", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/dub` : null) },
+];

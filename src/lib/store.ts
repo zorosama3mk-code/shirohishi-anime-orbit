@@ -58,3 +58,6 @@ export function toggleWatch(item: WatchItem) {
     list.some((x) => x.id === item.id) ? list.filter((x) => x.id !== item.id) : [item, ...list],
   );
 }
+
+export const useServerUrl = () => useKey<string>("shiro.server", "http://127.0.0.1:11470", "http://127.0.0.1:11470");
+export const setServerUrl = (u: string) => write("shiro.server", u.trim().replace(/\/$/, ""));

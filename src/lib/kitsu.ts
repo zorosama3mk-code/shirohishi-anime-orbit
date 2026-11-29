@@ -101,3 +101,20 @@ export const episodesQuery = (id: string, offset: number) =>
     },
     staleTime: 600_000,
   });
+
+export const mappingsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["mappings", id],
+    queryFn: async () => {
+      const j = await get(`/anime/${id}/mappings?page[limit]=20`);
+      const out: { anilist?: string; mal?: string } = {};
+      for (const r of j.data as Raw[]) {
+        const site = r.attributes["externalSite"];
+        const ext = String(r.attributes["externalId"] ?? "");
+        if (site === "anilist/anime") out.anilist = ext;
+        if (site === "myanimelist/anime") out.mal = ext;
+      }
+      return out;
+    },
+    staleTime: Infinity,
+  });

@@ -32,4 +32,4 @@ use the editor.
 ## Project rules
 - Anime data comes straight from the public Kitsu API (src/lib/kitsu.ts) via React Query; no backend needed for browsing.
 - Stremio addons and the watchlist are stored per-device in localStorage (src/lib/store.ts) because the app has no accounts.
-- Streams are fetched client-side from each addon's /stream/{type}/kitsu:{id}:{ep}.json; only direct http(s) URLs play in the built-in player (HLS via hls.js), torrents open in Stremio.
+- Streams are fetched client-side from each addon's /stream/{type}/kitsu:{id}:{ep}.json; only direct http(s) URLs play in the built-in player (HLS via hls.js), torrents play in-page through the local Stremio server (127.0.0.1:11470, HLS transcode fallback); embed servers keyed by AniList/MAL ids from Kitsu mappings are the no-install fallback. Never link out to stremio:// or external players.
