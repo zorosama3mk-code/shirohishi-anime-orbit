@@ -1,0 +1,60 @@
+import { useSyncExternalStore } from "react";
+import type { Anime } from "./kitsu";
+
+export type Addon = { manifestUrl: string; base: string; name: string; description: string; logo?: string; version: string };
+export type WatchItem = Pick<Anime, "id" | "title" | "poster" | "rating" | "year">;
+
+const DEFAULT_ADDONS: Addon[] = [
+  {
+    manifestUrl: "https://anime-kitsu.strem.fun/manifest.json",
+    base: "https://anime-kitsu.strem.fun",
+    name: "Anime Kitsu",
+    description: "كتالوج ومعلومات الأنمي من Kitsu",
+    version: "",
+  },
+];
+
+const listeners = new Set<() => void>();
+const cache = new Map<string, unknown>();
+
+function read<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  if (!cache.has(key)) {
+    try {
+      const raw = localStorage.getItem(key);
+      cache.set(key, raw ? JSON.parse(raw) : fallback);
+    } catch {
+      cache.set(key, fallback);
+    }
+  }
+  return cache.get(key) as T;
+}
+function write<T>(key: string, v: T) {
+  cache.set(key, v);
+  localStorage.setItem(key, JSON.stringify(v));
+  listeners.forEach((l) => l());
+}
+const sub = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+const EMPTY: never[] = [];
+function useKey<T>(key: string, fallback: T, server: T) {
+  return useSyncExternalStore(sub, () => read(key, fallback), () => server);
+}
+
+export const useAddons = () => useKey<Addon[]>("shiro.addons", DEFAULT_ADDONS, EMPTY);
+export const useWatchlist = () => useKey<WatchItem[]>("shiro.watchlist", EMPTY, EMPTY);
+
+export function addAddon(a: Addon) {
+  const list = read<Addon[]>("shiro.addons", DEFAULT_ADDONS).filter((x) => x.base !== a.base);
+  write("shiro.addons", [...list, a]);
+}
+export function removeAddon(base: string) {
+  write("shiro.addons", read<Addon[]>("shiro.addons", DEFAULT_ADDONS).filter((x) => x.base !== base));
+}
+export function toggleWatch(item: WatchItem) {
+  const list = read<WatchItem[]>("shiro.watchlist", EMPTY);
+  write(
+    "shiro.watchlist",
+    list.some((x) => x.id === item.id) ? list.filter((x) => x.id !== item.id) : [item, ...list],
+  );
+}
