@@ -32,4 +32,6 @@ use the editor.
 ## Project rules
 - Anime data comes straight from the public Kitsu API (src/lib/kitsu.ts) via React Query; no backend needed for browsing.
 - Stremio addons and the watchlist are stored per-device in localStorage (src/lib/store.ts) because the app has no accounts.
-- Playback uses only the built-in embed servers (src/lib/stremio.ts EMBED_SERVERS) keyed by AniList/MAL ids: Kitsu mappings first, AniList GraphQL title search as fallback. The user wants zero dependency on Stremio or any local app, so the player never mentions them.
+- Episode playback reads installed addon streams, ranks them in src/lib/sources.ts, and offers local/direct video plus source-specific Stremio links; built-in embeds remain an independent fallback so browsers without a local engine can still select web servers.
+- Keep Torrentio in the effective default addon list without overwriting saved custom addons, so existing devices receive the default provider too.
+- Remount the player for each anime/episode and keep video/HLS handling in SourceVideo, so selected sources and playback state cannot leak into another episode.

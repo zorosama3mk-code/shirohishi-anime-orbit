@@ -4,7 +4,16 @@ import type { Anime } from "./kitsu";
 export type Addon = { manifestUrl: string; base: string; name: string; description: string; logo?: string; version: string };
 export type WatchItem = Pick<Anime, "id" | "title" | "poster" | "rating" | "year">;
 
-const DEFAULT_ADDONS: Addon[] = [
+export const TORRENTIO: Addon = {
+  manifestUrl: "https://torrentio.strem.fun/manifest.json",
+  base: "https://torrentio.strem.fun",
+  name: "Torrentio",
+  description: "مصادر التورنت للحلقات",
+  version: "",
+};
+
+export const DEFAULT_ADDONS: Addon[] = [
+  TORRENTIO,
   {
     manifestUrl: "https://anime-kitsu.strem.fun/manifest.json",
     base: "https://anime-kitsu.strem.fun",
@@ -41,7 +50,11 @@ function useKey<T>(key: string, fallback: T, server: T) {
   return useSyncExternalStore(sub, () => read(key, fallback), () => server);
 }
 
-export const useAddons = () => useKey<Addon[]>("shiro.addons", DEFAULT_ADDONS, EMPTY);
+export function withDefaultAddons(addons: Addon[]): Addon[] {
+  return addons.some((a) => a.base === TORRENTIO.base) ? addons : [TORRENTIO, ...addons];
+}
+
+export const useAddons = () => withDefaultAddons(useKey<Addon[]>("shiro.addons", DEFAULT_ADDONS, EMPTY));
 export const useWatchlist = () => useKey<WatchItem[]>("shiro.watchlist", EMPTY, EMPTY);
 
 export function addAddon(a: Addon) {

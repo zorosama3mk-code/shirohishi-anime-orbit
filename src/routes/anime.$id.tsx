@@ -17,7 +17,7 @@ export const Route = createFileRoute("/anime/$id")({
       { property: "og:type", content: "video.tv_show" }, { name: "twitter:card", content: "summary_large_image" },
     ];
     const img = loaderData?.cover ?? loaderData?.poster;
-    if (img) meta.push({ property: "og:image", content: img }, { name: "twitter:image", content: img });
+    if (img?.startsWith("https://")) meta.push({ property: "og:image", content: img }, { name: "twitter:image", content: img });
     return { meta };
   },
   errorComponent: ({ error }: ErrorComponentProps) => <p className="p-20 text-center">{error instanceof Error ? error.message : "حدث خطأ"}</p>,
@@ -67,7 +67,7 @@ function AnimePage() {
         {ep !== null && (
           <section className="mt-10">
             <h2 className="mb-4 font-display text-2xl">الحلقة {ep}</h2>
-            <Player kitsuId={id} title={a.title} ep={ep} total={total} onEp={setEp} />
+            <Player key={`${id}:${ep}`} kitsuId={id} title={a.title} ep={ep} total={total} movie={a.subtype === "movie"} onEp={setEp} />
           </section>
         )}
 

@@ -5,21 +5,26 @@ import { CATEGORIES, listQuery, trendingQuery } from "@/lib/kitsu";
 import { Grid } from "@/components/AnimeCard";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(trendingQuery()),
+      context.queryClient.ensureQueryData(listQuery({ sort: "-averageRating" })),
+    ]),
+  head: ({ loaderData }) => {
+    const trending = loaderData?.[0] ?? [];
+    const hero = trending.find((a) => a.cover) ?? trending[0];
+    const image = hero?.cover ?? hero?.poster;
+    return { meta: [
       { title: "شيروهيشي — اكسبلور الأنمي" },
       { name: "description", content: "تصفح الأنمي الرائج والأعلى تقييماً وشاهد الحلقات عبر إضافات ستريميو." },
       { property: "og:title", content: "شيروهيشي — اكسبلور الأنمي" },
       { property: "og:description", content: "تصفح الأنمي الرائج والأعلى تقييماً وشاهد الحلقات عبر إضافات ستريميو." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...(image?.startsWith("https://") ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
     ],
-  }),
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(trendingQuery()),
-      context.queryClient.ensureQueryData(listQuery({ sort: "-averageRating" })),
-    ]),
+    };
+  },
   component: Index,
 });
 
