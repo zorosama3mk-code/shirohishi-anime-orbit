@@ -63,3 +63,12 @@ describe("Episode source rules", () => {
     expect(result.failed).toEqual(["Offline"]);
   });
 });
+describe("Magnet links", () => {
+  it("builds a magnet link with the info hash and trackers", async () => {
+    const { magnetLink } = await import("@/lib/sources");
+    const link = magnetLink({ addon: "Torrentio", title: "Ep 1 1080p\nmore", infoHash: "ABCDEF0123456789ABCDEF0123456789ABCDEF01", sources: ["tracker:udp://t.example:80", "dht:x"] });
+    expect(link.startsWith("magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01")).toBe(true);
+    expect(link).toContain(`&tr=${encodeURIComponent("udp://t.example:80")}`);
+    expect(link).not.toContain("dht");
+  });
+});

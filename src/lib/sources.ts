@@ -39,3 +39,9 @@ export function stremioSourceLink(s: Stream) {
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
   return `stremio:///player/${encodeURIComponent(btoa(binary))}`;
 }
+/** Magnet link for a torrent source, with its trackers, for copying into any torrent client. */
+export function magnetLink(s: Stream) {
+  if (!s.infoHash) return s.url ?? "";
+  const trackers = (s.sources ?? []).filter((x) => x.startsWith("tracker:")).map((x) => `&tr=${encodeURIComponent(x.slice(8))}`).join("");
+  return `magnet:?xt=urn:btih:${s.infoHash.toLowerCase()}&dn=${encodeURIComponent(s.title.split("\n")[0] ?? s.addon)}${trackers}`;
+}

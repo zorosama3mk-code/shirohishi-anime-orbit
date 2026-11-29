@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, HardDrive, Loader2, MonitorPlay, Play, Radio, RefreshCw, Trophy, Volume2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Info, Zap, HardDrive, Loader2, MonitorPlay, Play, Radio, RefreshCw, Trophy, Volume2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { mappingsQuery } from "@/lib/kitsu";
 import { EMBED_SERVERS, fetchSourceResults, pingServer, torrentUrl, type Stream } from "@/lib/stremio";
 import { useAddons, useServerUrl } from "@/lib/store";
-import { filterSources, rankSources, sourceDetails, sourceKey, stremioSourceLink, type SourceFilter } from "@/lib/sources";
+import { filterSources, magnetLink, rankSources, sourceDetails, sourceKey, stremioSourceLink, type SourceFilter } from "@/lib/sources";
 import { Button } from "@/components/ui/button";
 import { SourceVideo } from "./SourceVideo";
 
@@ -21,7 +21,8 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
   });
   const [server, setServer] = useState("s1");
   const [selected, setSelected] = useState<Stream | null>(null);
-  const [notice, setNotice] = useState("");
+  const [fallbackFor, setFallbackFor] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [filter, setFilter] = useState<SourceFilter>("all");
   const [limit, setLimit] = useState(15);
   const servers = map ? EMBED_SERVERS.map((s) => ({ ...s, url: s.build(map, ep) })) : [];
@@ -31,11 +32,20 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
   const playingUrl = selected?.url ?? (selected?.infoHash && local.data ? torrentUrl(localBase, selected.infoHash, selected.fileIdx, selected.sources) : null);
 
   async function playSource(s: Stream) {
-    setNotice("");
+    setFallbackFor(null); setCopied(false);
     if (s.url) { setSelected(s); return; }
     const result = await local.refetch();
     if (result.data) setSelected(s);
-    else setNotice("الخادم المحلي غير متاح أو المتصفح حجب الاتصال به. افتح المصدر في ستريميو أو اختر سيرفر ويب.");
+    else setFallbackFor(sourceKey(s));
+  }
+
+  function playWeb() {
+    setSelected(null); setFallbackFor(null);
+    window.scrollTo({ top: 300, behavior: "smooth" });
+  }
+
+  async function copyMagnet(s: Stream) {
+    try { await navigator.clipboard.writeText(magnetLink(s)); setCopied(true); } catch { setCopied(false); }
   }
 
   return (
@@ -52,6 +62,19 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
           </div>
         )}
       </div>
+      <section className="space-y-3" aria-label="سيرفرات الويب">
+        <h3 className="font-display text-xl">سيرفرات المشاهدة</h3>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {(servers.length ? servers : EMBED_SERVERS.map((s) => ({ ...s, url: null as string | null }))).map((s) => (
+            <Button key={s.id} variant="outline" disabled={!s.url} onClick={() => { setSelected(null); setFallbackFor(null); setServer(s.id); }} aria-pressed={!selected && current?.id === s.id}
+              className={`h-auto justify-start whitespace-normal p-3 text-start ${!selected && current?.id === s.id ? "border-primary bg-primary/10" : "border-border bg-card"}`}>
+              <MonitorPlay className="text-primary" />
+              <span className="min-w-0"><span className="block text-sm font-semibold">{s.name}</span><span className="block text-xs text-muted-foreground">{s.tag}</span></span>
+            </Button>
+          ))}
+        </div>
+        <p className="flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> إذا لم تعمل الحلقة أو ظهرت شاشة سوداء، اختر سيرفراً آخر من الأزرار أعلاه.</p>
+      </section>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="secondary" size="sm" disabled={ep <= 1} onClick={() => onEp(ep - 1)}><ChevronRight /> الحلقة السابقة</Button>
         <span className="text-xs text-muted-foreground">الحلقة {ep}{total > 1 ? ` من ${total}` : ""}</span>
@@ -66,7 +89,7 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
             <span className="rounded-md bg-secondary px-2.5 py-1 text-xs" aria-live="polite">{sources.isPending ? "…" : `${ranked.length} مصدر`}</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className={local.data ? "text-primary" : "text-muted-foreground"}>{local.isFetching ? "فحص الخادم المحلي…" : local.data ? "الخادم المحلي متصل" : "الخادم المحلي غير متاح"}</span>
+            {local.data && <span className="text-primary">التشغيل المحلي متاح</span>}
             <Button variant="ghost" size="icon" aria-label="إعادة فحص الخادم والمصادر" title="إعادة فحص الخادم والمصادر" onClick={() => { void local.refetch(); void sources.refetch(); }}><RefreshCw className={sources.isFetching ? "animate-spin" : ""} /></Button>
           </div>
         </div>
@@ -76,7 +99,6 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
           </div>
           <span className="flex items-center gap-1 text-xs text-muted-foreground"><Trophy className="h-3.5 w-3.5 text-primary" /> الأعلى جودة أولاً</span>
         </div>
-        {notice && <p role="alert" className="border-s-2 border-primary bg-primary/10 p-3 text-sm">{notice}</p>}
         {sources.isPending ? <div className="flex items-center gap-2 py-8 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin text-primary" /> جاري جلب مصادر الحلقة...</div> : <>
           {(sources.isError || Boolean(sources.data?.failed.length)) && <p role="status" className="text-sm text-muted-foreground">تعذّر الاتصال بـ {sources.data?.failed.join("، ") || "الإضافات"}. يمكنك إعادة المحاولة أو استخدام سيرفرات الويب.</p>}
           {!ranked.length && <p className="py-4 text-sm text-muted-foreground">الإضافات لم ترجع مصادر لهذه الحلقة. <Link to="/addons" className="text-primary underline">إدارة الإضافات</Link></p>}
@@ -106,23 +128,19 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
                   <Button size="sm" className="min-w-32" disabled={local.isFetching && !s.url} onClick={() => void playSource(s)}><Play /> تشغيل هنا</Button>
                   <Button size="sm" variant="outline" className="min-w-32" asChild><a href={stremioSourceLink(s)}><ExternalLink /> فتح في ستريميو</a></Button>
                 </div>
+                {fallbackFor === sourceKey(s) && <div role="status" className="space-y-3 rounded-md border border-primary/30 bg-primary/5 p-3 md:col-span-2">
+                  <p className="text-sm">هذا المصدر تورنت ويحتاج تشغيلاً محلياً. اختر طريقة أخرى للمشاهدة:</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={playWeb}><Zap /> تشغيل فوري عبر سيرفر الويب</Button>
+                    <Button size="sm" variant="outline" asChild><a href={stremioSourceLink(s)}><ExternalLink /> فتح في تطبيق Stremio</a></Button>
+                    <Button size="sm" variant="outline" onClick={() => void copyMagnet(s)}>{copied ? <Check /> : <Copy />} {copied ? "تم النسخ" : "نسخ رابط Magnet"}</Button>
+                  </div>
+                </div>}
               </article>;
             })}
           </div>
           {filtered.length > limit && <Button variant="secondary" className="w-full" onClick={() => setLimit(limit + 15)}>عرض المزيد ({filtered.length - limit})</Button>}
         </>}
-      </section>
-      <section className="space-y-3" aria-label="سيرفرات الويب">
-        <h3 className="font-display text-xl">سيرفرات الويب البديلة</h3>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {(servers.length ? servers : EMBED_SERVERS.map((s) => ({ ...s, url: null as string | null }))).map((s) => (
-            <Button key={s.id} variant="outline" disabled={!s.url} onClick={() => { setSelected(null); setNotice(""); setServer(s.id); }} aria-pressed={!selected && current?.id === s.id}
-              className={`h-auto justify-start whitespace-normal p-3 text-start ${!selected && current?.id === s.id ? "border-primary bg-primary/10" : "border-border bg-card"}`}>
-              <MonitorPlay className="text-primary" />
-              <span className="min-w-0"><span className="block text-sm font-semibold">{s.name}</span><span className="block text-xs text-muted-foreground">{s.tag}</span></span>
-            </Button>
-          ))}
-        </div>
       </section>
     </div>
   );
