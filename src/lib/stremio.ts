@@ -84,11 +84,11 @@ export function transcodeUrl(base: string, mediaUrl: string) {
   return `${base}/hlsv2/${id}/master.m3u8?mediaURL=${encodeURIComponent(mediaUrl)}`;
 }
 
-export type EmbedServer = { id: string; name: string; build: (m: { anilist?: string; mal?: string }, ep: number) => string | null };
+export type EmbedServer = { id: string; name: string; tag: string; build: (m: { anilist?: string; mal?: string }, ep: number) => string | null };
 
 export const EMBED_SERVERS: EmbedServer[] = [
-  { id: "vidsrc", name: "VidSrc", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/sub` : null) },
-  { id: "videasy", name: "Videasy", build: (m, ep) => (m.anilist ? `https://player.videasy.net/anime/${m.anilist}/${ep}` : null) },
-  { id: "vidlink", name: "VidLink", build: (m, ep) => (m.mal ? `https://vidlink.pro/anime/${m.mal}/${ep}/sub` : null) },
-  { id: "vidsrc-dub", name: "VidSrc (مدبلج)", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/dub` : null) },
+  { id: "s1", name: "سيرفر 1", tag: "سريع — مترجم", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/sub` : null) },
+  { id: "s2", name: "سيرفر 2", tag: "FHD — جودة عالية", build: (m, ep) => (m.anilist ? `https://player.videasy.net/anime/${m.anilist}/${ep}?color=ff4d6d` : null) },
+  { id: "s3", name: "سيرفر 3", tag: "احتياطي بديل", build: (m, ep) => (m.mal ? `https://vidlink.pro/anime/${m.mal}/${ep}/sub` : null) },
+  { id: "s4", name: "سيرفر 4", tag: "مدبلج", build: (m, ep) => (m.anilist ? `https://vidsrc.cc/v2/embed/anime/ani${m.anilist}/${ep}/dub` : m.mal ? `https://vidlink.pro/anime/${m.mal}/${ep}/dub` : null) },
 ];

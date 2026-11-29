@@ -102,7 +102,7 @@ export const episodesQuery = (id: string, offset: number) =>
     staleTime: 600_000,
   });
 
-export const mappingsQuery = (id: string) =>
+export const mappingsQuery = (id: string, title = "") =>
   queryOptions({
     queryKey: ["mappings", id],
     queryFn: async () => {
@@ -113,6 +113,25 @@ export const mappingsQuery = (id: string) =>
         const ext = String(r.attributes["externalId"] ?? "");
         if (site === "anilist/anime") out.anilist = ext;
         if (site === "myanimelist/anime") out.mal = ext;
+      }
+      if ((!out.anilist || !out.mal) && title) {
+        try {
+          const r = await fetch("https://graphql.anilist.co", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              query: "query($s:String){Media(search:$s,type:ANIME){id idMal}}",
+              variables: { s: title },
+            }),
+          });
+          const m = (await r.json())?.data?.Media;
+          if (m) {
+            out.anilist ??= String(m.id);
+            if (m.idMal) out.mal ??= String(m.idMal);
+          }
+        } catch {
+          /* keep Kitsu ids */
+        }
       }
       return out;
     },

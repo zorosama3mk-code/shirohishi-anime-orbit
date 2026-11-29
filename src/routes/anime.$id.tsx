@@ -67,7 +67,7 @@ function AnimePage() {
         {ep !== null && (
           <section className="mt-10">
             <h2 className="mb-4 font-display text-2xl">الحلقة {ep}</h2>
-            <Player kitsuId={id} ep={ep} />
+            <Player kitsuId={id} title={a.title} ep={ep} total={total} onEp={setEp} />
           </section>
         )}
 
