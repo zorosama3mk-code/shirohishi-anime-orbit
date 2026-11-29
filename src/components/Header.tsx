@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Compass, Home, Library, Puzzle } from "lucide-react";
+import { InstallButton } from "./InstallButton";
 
 const items = [
   { to: "/", label: "الرئيسية", icon: Home },
@@ -13,7 +14,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4">
         <Link to="/" className="font-display text-3xl text-gradient">شيروهيشي</Link>
-        <nav className="flex gap-1 overflow-x-auto">
+        <nav className="flex min-w-0 gap-1 overflow-x-auto">
           {items.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
@@ -26,6 +27,7 @@ export function Header() {
             </Link>
           ))}
         </nav>
+        <InstallButton />
       </div>
     </header>
   );

@@ -4,14 +4,14 @@ import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Info, Zap, HardDr
 import { Link } from "@tanstack/react-router";
 import { mappingsQuery } from "@/lib/kitsu";
 import { EMBED_SERVERS, fetchSourceResults, pingServer, torrentUrl, type Stream } from "@/lib/stremio";
-import { useAddons, useServerUrl } from "@/lib/store";
+import { streamAddons, useAddons, useServerUrl } from "@/lib/store";
 import { filterSources, magnetLink, rankSources, sourceDetails, sourceKey, stremioSourceLink, type SourceFilter } from "@/lib/sources";
 import { Button } from "@/components/ui/button";
 import { SourceVideo } from "./SourceVideo";
 
 export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kitsuId: string; title: string; ep: number; total: number; onEp: (n: number) => void; movie?: boolean }) {
   const { data: map, isLoading } = useQuery(mappingsQuery(kitsuId, title));
-  const addons = useAddons();
+  const addons = streamAddons(useAddons());
   const localBase = useServerUrl();
   const local = useQuery({ queryKey: ["local-server", localBase], queryFn: () => pingServer(localBase), retry: false, staleTime: 15_000, refetchInterval: 30_000 });
   const sources = useQuery({

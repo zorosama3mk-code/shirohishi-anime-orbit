@@ -11,7 +11,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "electron:prepare": "vite build && rm -rf electron/dist && cp -r dist electron/dist",
+    "electron:dev": "npm run electron:prepare && npx -y electron electron",
+    "electron:build": "npm run electron:prepare && npx -y @electron/packager electron Shirohishi --out=release --overwrite --icon=electron/dist/client/icon-512.png"
   },
   "overrides": {
     "rolldown": "1.2.1",

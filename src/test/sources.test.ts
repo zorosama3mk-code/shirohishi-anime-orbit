@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { unzlibSync, strFromU8 } from "fflate";
 import { filterSources, rankSources, sourceDetails, stremioSourceLink } from "@/lib/sources";
-import { DEFAULT_ADDONS, TORRENTIO, withDefaultAddons } from "@/lib/store";
-import { fetchSourceResults, torrentUrl, type Stream } from "@/lib/stremio";
+import { DEFAULT_ADDONS, TORRENTIO, streamAddons, withDefaultAddons } from "@/lib/store";
+import { EMBED_SERVERS, fetchSourceResults, torrentUrl, type Stream } from "@/lib/stremio";
 
 const stream = (title: string): Stream => ({ addon: "Test", title });
 afterEach(() => vi.unstubAllGlobals());
@@ -70,5 +70,17 @@ describe("Magnet links", () => {
     expect(link.startsWith("magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01")).toBe(true);
     expect(link).toContain(`&tr=${encodeURIComponent("udp://t.example:80")}`);
     expect(link).not.toContain("dht");
+  });
+});
+
+describe("Playback defaults", () => {
+  it("never asks the catalog-only Anime Kitsu addon for episode streams", () => {
+    const kitsu = { manifestUrl: "https://anime-kitsu.strem.fun/manifest.json", base: "https://anime-kitsu.strem.fun", name: "Anime Kitsu", description: "", version: "" };
+    expect(DEFAULT_ADDONS.map((a) => a.base)).toEqual([TORRENTIO.base]);
+    expect(streamAddons([TORRENTIO, kitsu]).map((a) => a.name)).toEqual(["Torrentio"]);
+  });
+  it("uses Vidlink subbed as server 1, preferring the MAL id", () => {
+    expect(EMBED_SERVERS[0]?.build({ anilist: "16498", mal: "16498m" }, 3)).toBe("https://vidlink.pro/anime/16498m/3/sub");
+    expect(EMBED_SERVERS[0]?.build({ anilist: "16498" }, 1)).toBe("https://vidlink.pro/anime/16498/1/sub");
   });
 });

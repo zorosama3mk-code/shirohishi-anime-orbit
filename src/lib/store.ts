@@ -12,16 +12,11 @@ export const TORRENTIO: Addon = {
   version: "",
 };
 
-export const DEFAULT_ADDONS: Addon[] = [
-  TORRENTIO,
-  {
-    manifestUrl: "https://anime-kitsu.strem.fun/manifest.json",
-    base: "https://anime-kitsu.strem.fun",
-    name: "Anime Kitsu",
-    description: "كتالوج ومعلومات الأنمي من Kitsu",
-    version: "",
-  },
-];
+export const DEFAULT_ADDONS: Addon[] = [TORRENTIO];
+
+/** Catalog-only addons have no stream endpoint; asking them for episodes only produces errors. */
+const CATALOG_ONLY = ["https://anime-kitsu.strem.fun"];
+export const streamAddons = (addons: Addon[]) => addons.filter((a) => !CATALOG_ONLY.includes(a.base.replace(/\/$/, "")));
 
 const listeners = new Set<() => void>();
 const cache = new Map<string, unknown>();

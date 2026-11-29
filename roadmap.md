@@ -5,5 +5,7 @@
 - [x] Verify real episode sources, filtering and unavailable-engine fallback; update source ZIP.
 - [x] Move web servers under the video with Videasy default and a black-screen hint.
 - [x] Replace the local-engine error with web/Stremio/magnet options; update source ZIP.
+- [x] Drop Anime Kitsu from stream requests; Vidlink subbed is server 1.
+- [x] Add install-app button, manifest and icons; add Electron desktop shell and scripts; update ZIP.
 
 Verification limit: actual torrent video and installed-app launch require a local Stremio engine/application unavailable in this sandbox.
