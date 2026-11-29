@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Info, Zap, HardDrive, Loader2, MonitorPlay, Play, Radio, RefreshCw, Trophy, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Info, HardDrive, Loader2, MonitorPlay, Play, Radio, RefreshCw, Trophy, Volume2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { mappingsQuery } from "@/lib/kitsu";
 import { EMBED_SERVERS, fetchSourceResults, pingServer, torrentUrl, type Stream } from "@/lib/stremio";
 import { streamAddons, useAddons, useServerUrl } from "@/lib/store";
-import { filterSources, magnetLink, rankSources, sourceDetails, sourceKey, stremioSourceLink, type SourceFilter } from "@/lib/sources";
+import { filterSources, rankSources, sourceDetails, sourceKey, stremioSourceLink, type SourceFilter } from "@/lib/sources";
 import { Button } from "@/components/ui/button";
 import { SourceVideo } from "./SourceVideo";
+import { TorrentVideo } from "./TorrentVideo";
 
 export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kitsuId: string; title: string; ep: number; total: number; onEp: (n: number) => void; movie?: boolean }) {
   const { data: map, isLoading } = useQuery(mappingsQuery(kitsuId, title));
@@ -21,40 +22,53 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
   });
   const [server, setServer] = useState("s1");
   const [selected, setSelected] = useState<Stream | null>(null);
-  const [fallbackFor, setFallbackFor] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // Decided once per click so the background server ping can't remount a playing torrent.
+  const [engine, setEngine] = useState<"checking" | "local" | "web">("web");
+  const [reload, setReload] = useState(0);
+  const screen = useRef<HTMLDivElement>(null);
+  const pick = useRef("");
   const [filter, setFilter] = useState<SourceFilter>("all");
   const [limit, setLimit] = useState(15);
   const servers = map ? EMBED_SERVERS.map((s) => ({ ...s, url: s.build(map, ep) })) : [];
   const current = servers.find((s) => s.id === server && s.url) ?? servers.find((s) => s.url);
   const ranked = rankSources(sources.data?.streams ?? []);
   const filtered = filterSources(ranked, filter);
-  const playingUrl = selected?.url ?? (selected?.infoHash && local.data ? torrentUrl(localBase, selected.infoHash, selected.fileIdx, selected.sources) : null);
+  const localUrl = selected?.infoHash && engine === "local" ? torrentUrl(localBase, selected.infoHash, selected.fileIdx, selected.sources) : null;
 
   async function playSource(s: Stream) {
-    setFallbackFor(null); setCopied(false);
-    if (s.url) { setSelected(s); return; }
+    const key = sourceKey(s);
+    pick.current = key;
+    setSelected(s);
+    screen.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!s.infoHash || s.url) return;
+    setEngine("checking");
     const result = await local.refetch();
-    if (result.data) setSelected(s);
-    else setFallbackFor(sourceKey(s));
+    if (pick.current === key) setEngine(result.data ? "local" : "web");
   }
 
   function playWeb() {
-    setSelected(null); setFallbackFor(null);
-    window.scrollTo({ top: 300, behavior: "smooth" });
-  }
-
-  async function copyMagnet(s: Stream) {
-    try { await navigator.clipboard.writeText(magnetLink(s)); setCopied(true); } catch { setCopied(false); }
+    pick.current = "";
+    setSelected(null);
+    setReload((n) => n + 1);
   }
 
   return (
     <div className="space-y-5">
-      <div className="relative aspect-video overflow-hidden rounded-lg bg-card ring-1 ring-border">
-        {selected && playingUrl ? (
-          <SourceVideo key={sourceKey(selected)} url={playingUrl} title={`${title} — الحلقة ${ep}`} {...(selected.infoHash ? { localBase } : {})} />
+      {!selected && current?.url && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+        <span className="text-muted-foreground">شاشة سوداء؟ بعض المتصفحات (مثل Brave) تحجب المشغل المضمّن.</span>
+        <Button size="sm" variant="outline" asChild><a href={current.url} target="_blank" rel="noopener noreferrer"><ExternalLink /> فتح السيرفر في نافذة مستقلة</a></Button>
+      </div>}
+      <div ref={screen} className="relative aspect-video overflow-hidden rounded-lg bg-card ring-1 ring-border">
+        {selected?.url ? (
+          <SourceVideo key={sourceKey(selected)} url={selected.url} title={`${title} — الحلقة ${ep}`} />
+        ) : selected?.infoHash && engine === "checking" ? (
+          <div role="status" className="flex h-full items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin text-primary" /> جاري تجهيز التشغيل...</div>
+        ) : selected && localUrl ? (
+          <SourceVideo key={sourceKey(selected)} url={localUrl} title={`${title} — الحلقة ${ep}`} localBase={localBase} />
+        ) : selected?.infoHash ? (
+          <TorrentVideo key={sourceKey(selected)} source={selected} title={`${title} — الحلقة ${ep}`} onWeb={playWeb} />
         ) : current?.url ? (
-          <iframe key={current.url} src={current.url} title={`${title} — الحلقة ${ep}`} allowFullScreen
+          <iframe key={`${current.url}#${reload}`} src={current.url} title={`${title} — الحلقة ${ep}`} allowFullScreen
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerPolicy="origin" className="h-full w-full" />
         ) : (
           <div className="flex h-full items-center justify-center gap-2 p-4 text-center text-muted-foreground">
@@ -66,7 +80,7 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
         <h3 className="font-display text-xl">سيرفرات المشاهدة</h3>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {(servers.length ? servers : EMBED_SERVERS.map((s) => ({ ...s, url: null as string | null }))).map((s) => (
-            <Button key={s.id} variant="outline" disabled={!s.url} onClick={() => { setSelected(null); setFallbackFor(null); setServer(s.id); }} aria-pressed={!selected && current?.id === s.id}
+            <Button key={s.id} variant="outline" disabled={!s.url} onClick={() => { pick.current = ""; setSelected(null); setServer(s.id); setReload((n) => n + 1); }} aria-pressed={!selected && current?.id === s.id}
               className={`h-auto justify-start whitespace-normal p-3 text-start ${!selected && current?.id === s.id ? "border-primary bg-primary/10" : "border-border bg-card"}`}>
               <MonitorPlay className="text-primary" />
               <span className="min-w-0"><span className="block text-sm font-semibold">{s.name}</span><span className="block text-xs text-muted-foreground">{s.tag}</span></span>
@@ -125,17 +139,9 @@ export function Player({ kitsuId, title, ep, total, onEp, movie = false }: { kit
                   <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">تفاصيل المصدر</summary><p dir="auto" className="mt-2 whitespace-pre-line break-words [overflow-wrap:anywhere]">{s.title}</p></details>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 md:flex-col md:justify-center">
-                  <Button size="sm" className="min-w-32" disabled={local.isFetching && !s.url} onClick={() => void playSource(s)}><Play /> تشغيل هنا</Button>
+                  <Button size="sm" className="min-w-32" onClick={() => void playSource(s)}><Play /> تشغيل هنا</Button>
                   <Button size="sm" variant="outline" className="min-w-32" asChild><a href={stremioSourceLink(s)}><ExternalLink /> فتح في ستريميو</a></Button>
                 </div>
-                {fallbackFor === sourceKey(s) && <div role="status" className="space-y-3 rounded-md border border-primary/30 bg-primary/5 p-3 md:col-span-2">
-                  <p className="text-sm">هذا المصدر تورنت ويحتاج تشغيلاً محلياً. اختر طريقة أخرى للمشاهدة:</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={playWeb}><Zap /> تشغيل فوري عبر سيرفر الويب</Button>
-                    <Button size="sm" variant="outline" asChild><a href={stremioSourceLink(s)}><ExternalLink /> فتح في تطبيق Stremio</a></Button>
-                    <Button size="sm" variant="outline" onClick={() => void copyMagnet(s)}>{copied ? <Check /> : <Copy />} {copied ? "تم النسخ" : "نسخ رابط Magnet"}</Button>
-                  </div>
-                </div>}
               </article>;
             })}
           </div>

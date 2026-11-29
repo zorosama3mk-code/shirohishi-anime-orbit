@@ -32,9 +32,9 @@ use the editor.
 ## Project rules
 - Anime data comes straight from the public Kitsu API (src/lib/kitsu.ts) via React Query; no backend needed for browsing.
 - Stremio addons and the watchlist are stored per-device in localStorage (src/lib/store.ts) because the app has no accounts.
-- Episode playback reads installed addon streams, ranks them in src/lib/sources.ts, and offers local/direct video plus source-specific Stremio links; built-in embeds sit directly under the video (Vidlink subbed default) and a torrent click without a local engine offers web playback, a Stremio link or a magnet copy instead of a blocking error, so browsers without a local engine can always watch.
+- Episode playback reads installed addon streams, ranks them in src/lib/sources.ts, and offers local/direct video plus source-specific Stremio links; built-in embeds sit directly under the video (Vidlink subbed default) and a torrent click plays at once: the local engine when reachable, otherwise in-browser WebTorrent (TorrentVideo, pinned CDN build with SRI) whose failure panel offers the web server, Stremio or the magnet, so there is never a blocking box.
 - Catalog-only addons (Anime Kitsu) are excluded from stream fetching via streamAddons, because they have no stream endpoint and only produce connection errors.
 - Installability is manifest-only (public/manifest.json + InstallButton); no service worker, so previews never serve stale caches.
 - Desktop app: electron/main.cjs serves a copied build from 127.0.0.1 (scripts electron:dev / electron:build via npx); Electron is not a project dependency, keeping the web build light, and web security stays on.
 - Keep Torrentio in the effective default addon list without overwriting saved custom addons, so existing devices receive the default provider too.
-- Remount the player for each anime/episode and keep video/HLS handling in SourceVideo, so selected sources and playback state cannot leak into another episode.
+- Remount the player for each anime/episode and keep URL/HLS handling in SourceVideo and WebTorrent handling in TorrentVideo; the local-vs-web engine choice is fixed per click so background server pings cannot remount playback, so selected sources and playback state cannot leak into another episode.

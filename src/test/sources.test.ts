@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { unzlibSync, strFromU8 } from "fflate";
 import { filterSources, rankSources, sourceDetails, stremioSourceLink } from "@/lib/sources";
 import { DEFAULT_ADDONS, TORRENTIO, streamAddons, withDefaultAddons } from "@/lib/store";
+import { pickVideoFile, webMagnet } from "@/lib/webtorrent";
 import { EMBED_SERVERS, fetchSourceResults, torrentUrl, type Stream } from "@/lib/stremio";
 
 const stream = (title: string): Stream => ({ addon: "Test", title });
@@ -82,5 +83,19 @@ describe("Playback defaults", () => {
   it("uses Vidlink subbed as server 1, preferring the MAL id", () => {
     expect(EMBED_SERVERS[0]?.build({ anilist: "16498", mal: "16498m" }, 3)).toBe("https://vidlink.pro/anime/16498m/3/sub");
     expect(EMBED_SERVERS[0]?.build({ anilist: "16498" }, 1)).toBe("https://vidlink.pro/anime/16498/1/sub");
+  });
+});
+
+describe("In-browser torrent playback", () => {
+  it("adds WebRTC trackers to the magnet so browsers can find peers", () => {
+    const m = webMagnet({ addon: "Torrentio", title: "Ep 1", infoHash: "ABC", sources: ["tracker:udp://t.example:80"] });
+    expect(m.startsWith("magnet:?xt=urn:btih:abc")).toBe(true);
+    expect(m).toContain(encodeURIComponent("udp://t.example:80"));
+    expect(m).toContain(encodeURIComponent("wss://tracker.openwebtorrent.com"));
+  });
+  it("plays the addon's file index, otherwise the largest video file", () => {
+    const files = [{ name: "a.nfo", length: 9e9 }, { name: "ep1.mkv", length: 5e8 }, { name: "ep2.mkv", length: 6e8 }];
+    expect(pickVideoFile(files, 1)?.name).toBe("ep1.mkv");
+    expect(pickVideoFile(files)?.name).toBe("ep2.mkv");
   });
 });
